@@ -13,6 +13,16 @@ LineLight is an early personal alpha. The repository is public so its
 development is transparent, but the app is not yet ready for a general public
 release.
 
+## Follow the same passage in two views
+
+Select a word to move narration to that point. The highlight follows the
+sentence as you listen. Switch between the original PDF and Focus view to
+read the same passage with different spacing and typography.
+
+| Original PDF | Focus view |
+| --- | --- |
+| ![A highlighted sentence on the original PDF page of The Last Lantern.](docs/images/reader-page.jpg) | ![The same sentence reflowed and highlighted in Focus view.](docs/images/reader-focus.jpg) |
+
 ## Features
 
 - Import PDF, EPUB, and plain-text files
