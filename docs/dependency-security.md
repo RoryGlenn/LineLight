@@ -1,6 +1,6 @@
 # Dependency security posture
 
-Last reviewed: 2026-08-09
+Last reviewed December 21, 2026
 
 LineLight treats dependency updates as part of the production build, even when
 the affected package is primarily development tooling. CI installs from the
@@ -8,45 +8,47 @@ lockfile, audits the complete dependency graph at high severity, type-checks,
 builds the Sites Worker, runs the test suite, and validates the packaged
 artifact.
 
-## August 2026 hardening
+## December 2026 dependency update
 
-The pre-hardening lockfile reported 20 advisories: 13 high, 6 moderate, and 1
-low. The hardening update moves direct dependencies to their compatible patched
-releases, including:
+On December 21, `npm audit --package-lock-only` reported 35 findings in the
+old lockfile and zero in the updated one. CI repeats the audit on each pull
+request because the advisory database changes over time.
 
-- Next.js 16.2.12 and React Server Components 19.2.8;
-- Vite 8.2.0;
-- Cloudflare's Vite plugin 1.51.1 and Wrangler 4.120.0;
-- patched transitive releases of brace-expansion, fast-uri, js-yaml, undici,
-  and ws.
+The updated build uses Next.js 16.4.5, React and React Server Components
+19.2.9, Vite 8.4.5, the Cloudflare Vite plugin 1.72.2 and Wrangler 4.171.0.
+This combination supports the project's Node.js 22.13 minimum. XML parsing in
+the test suite uses `@xmldom/xmldom` 0.9.12.
 
-The current lockfile reports zero unapproved high or critical findings. Two
-high-severity `image-size` 2.0.2 advisories are accepted only through verified
-development-only paths: `GHSA-5P2G-FCMC-QVQQ` and
-`GHSA-W3RX-R6R6-PGPR`. The exact package, version, advisory IDs, and dev-only
-reachability are enforced by `scripts/audit-dependencies.mjs`; any production
-path or new finding fails CI. This is a dated audit result, not a permanent
-guarantee, so CI repeats the audit on every proposed change.
+The lockfile no longer needs the two existing development-only exceptions
+for `image-size` 2.0.2. The audit policy in
+[`scripts/audit-dependencies.mjs`](../scripts/audit-dependencies.mjs) is
+unchanged. The new dependency tree passes without using either exception.
 
 ## Audited overrides
 
-Three transitive packages need explicit overrides because an otherwise-current
-parent package constrains them to an advisory-affected release:
-
-- `postcss` 8.5.26 replaces Next.js's older 8.4.31 copy. It stays on PostCSS 8,
-  and the production CSS build exercises the integration.
+- `postcss` 8.5.26 keeps the CSS build on a patched PostCSS 8 release.
 - `esbuild` 0.28.1 replaces the older copy used by Drizzle Kit's deprecated
-  `@esbuild-kit` loader. `drizzle-kit check`, type checking, and the production
-  build exercise this path.
-- `sharp` 0.35.3 replaces the vulnerable 0.34 line required by
-  `@huggingface/transformers` 3.8.1. The pinned local audiobook-alignment
-  runtime still uses the reviewed Transformers 3.x browser API.
+  `@esbuild-kit` loader. The regression suite runs `drizzle-kit check`.
+- `sharp` 0.35.6 replaces the older image adapter dependency of
+  Transformers 3.8.1. The tests resize, pad, crop and round-trip a PNG through
+  the Transformers adapter.
+- Transformers resolves `onnxruntime-node` 1.29.0. Its installer uses
+  `adm-zip` 0.6.1 and drops the earlier dependency on `tar` 7. Overriding
+  `tar` directly with version 8 would break the old installer's stream API.
+  The tests run a matrix multiplication through Transformers on Node. The
+  browser still uses the same vendored ONNX Runtime Web archive.
+- Within `vinext`, `@vercel/og` 1.4.0 brings in the patched Satori renderer
+  and `image-size` 2.0.3 replaces 2.0.2. The tests render a small PNG through
+  the framework's image response API and read its dimensions. Keeping
+  `vinext` 0.0.50 preserves the Sites artifact's ability to load in Node.
 
-Sharp 0.35 drops Node.js 18 and removes several deprecated image options.
-LineLight requires Node.js 22.13 or newer, and Transformers 3.8.1 does not call
-the removed options. The dependency-hardening regression test exercises the
-actual Transformers adapter with Sharp 0.35.3: metadata decoding, raw pixels,
-affine and Lanczos resizing, padding, cropping, PNG encoding, and decoding.
+The [compatibility tests](../tests/dependency-hardening.test.mjs) exercise
+these integrations alongside the production build and artifact checks.
+
+The [vendored SPDX inventory](../vendor/onnxruntime-web/sbom.spdx.json)
+records the original build with `protobufjs` 7.6.5. The current application
+lockfile resolves that dependency to 7.6.6 within the Web archive's declared
+range. The archive, its checksums and its original build records are unchanged.
 
 ## Sharp production exposure
 

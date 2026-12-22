@@ -2,12 +2,15 @@ import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readFile, readdir } from "node:fs/promises";
+import { createRequire } from "node:module";
 import { basename, join, resolve } from "node:path";
 import { promisify } from "node:util";
 import test from "node:test";
 
-import { RawImage } from "@huggingface/transformers";
+import { RawImage, Tensor, matmul } from "@huggingface/transformers";
+import { createElement } from "react";
 import sharp from "sharp";
+import { ImageResponse } from "vinext/shims/og";
 
 const execFileAsync = promisify(execFile);
 
@@ -24,8 +27,30 @@ async function listFiles(directory) {
   return files;
 }
 
+test("Transformers runs its built-in matrix operator with the Node runtime", async () => {
+  const row = new Tensor("float32", [2, 3], [1, 2]);
+  const column = new Tensor("float32", [4, 5], [2, 1]);
+
+  const result = await matmul(row, column);
+  assert.deepEqual(result.tolist(), [[23]]);
+});
+
+test("vinext can render a metadata image and read its dimensions", async () => {
+  const fromVinext = createRequire(import.meta.resolve("vinext"));
+  const { imageSize } = fromVinext("image-size");
+  const response = new ImageResponse(
+    createElement("div", {
+      style: { backgroundColor: "teal", width: 48, height: 24 },
+    }),
+    { width: 48, height: 24 },
+  );
+
+  const png = new Uint8Array(await response.arrayBuffer());
+  assert.deepEqual(imageSize(png), { type: "png", width: 48, height: 24 });
+});
+
 test("Transformers image helpers remain compatible with patched Sharp", async () => {
-  assert.equal(sharp.versions.sharp, "0.35.3");
+  assert.equal(sharp.versions.sharp, "0.35.6");
 
   const source = new RawImage(
     new Uint8ClampedArray([
